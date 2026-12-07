@@ -446,16 +446,43 @@ def sudo(cmd, input=None):
                    stdout=subprocess.DEVNULL if input is not None else None)
 
 
+def loopback_package():
+    """Package that provides the v4l2loopback module, or None if the kernel has it.
+
+    A module built for the running kernel by its own packager (such as
+    linux-omarchy-v4l2loopback) is signed with the kernel's key, so it still
+    loads under Secure Boot; a DKMS build is not, so it is only the fallback.
+    """
+    release = os.uname().release
+    if subprocess.run(["modinfo", "-k", release, "v4l2loopback"],
+                      capture_output=True).returncode == 0:
+        return None
+    try:
+        with open(f"/usr/lib/modules/{release}/pkgbase") as f:
+            prebuilt = f.read().strip() + "-v4l2loopback"
+        if subprocess.run(["pacman", "-Si", prebuilt], capture_output=True).returncode == 0:
+            return prebuilt
+    except OSError:
+        pass
+    return "v4l2loopback-dkms"
+
+
 def setup_cmd():
     label = config().get("label", DEFAULT_LABEL)
     have_loopback = Setup().dst is not None
-    packages = [p for p in ("v4l2loopback-dkms", "python-pyzmq", "v4l-utils", "ffmpeg")
+    packages = [p for p in ("python-pyzmq", "v4l-utils", "ffmpeg")
                 if subprocess.run(["pacman", "-Q", p], capture_output=True).returncode != 0]
+    module_package = loopback_package()
+    if module_package:
+        packages.insert(0, module_package)
     print("camframe setup\n")
     if packages or not have_loopback:
         print("Root steps (sudo will ask for your password):")
         if packages:
-            print(f"  - install {', '.join(packages)} (v4l2loopback is built with DKMS for your kernel)")
+            print(f"  - install {', '.join(packages)}")
+            if module_package == "v4l2loopback-dkms":
+                print("    (v4l2loopback is built with DKMS for your kernel; it will not load")
+                print("     under Secure Boot)")
         if not have_loopback:
             print(f"  - create a virtual camera named \"{label}\": {MODPROBE_CONF},")
             print(f"    load it at boot: {MODULES_CONF}, and load it now")

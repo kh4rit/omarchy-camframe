@@ -27,8 +27,10 @@ omarchy plugin add https://github.com/kh4rit/omarchy-camframe.git --enable
 
 `camframe setup` lists what it will do and asks before using `sudo`:
 
-- installs `v4l2loopback-dkms`, `python-pyzmq`, `v4l-utils` and `ffmpeg` if missing
-  (v4l2loopback is built for your kernel with DKMS, which takes a minute);
+- installs `python-pyzmq`, `v4l-utils` and `ffmpeg` if missing, and the v4l2loopback
+  module if your kernel does not have it: the prebuilt package for your kernel where
+  one exists (`linux-omarchy-v4l2loopback` on Omarchy kernels, which keeps working
+  under Secure Boot), otherwise `v4l2loopback-dkms`;
 - creates the "Framed Camera" virtual camera now and at every boot
   (`/etc/modprobe.d/camframe-v4l2loopback.conf`, `/etc/modules-load.d/camframe-v4l2loopback.conf`);
 - installs and starts a systemd user service, and links `camframe` into `~/.local/bin`.
